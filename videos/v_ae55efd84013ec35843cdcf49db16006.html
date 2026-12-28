@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <title>AnnaiMeena Studios • Private Album</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0f; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; user-select: none; -webkit-user-select: none; }
+    .card { width: 100%; max-width: 960px; background: #14141e; border: 1px solid #26263a; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.65); }
+    .header { padding: 14px 18px; border-bottom: 1px solid #26263a; }
+    .title { font-size: 16px; font-weight: 600; color: #f3f4f6; }
+    .brand { font-size: 11px; color: #a78bfa; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+    .stage { background: #000; min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+    .locked { padding: 36px 20px; color: #cbd5e1; max-width: 420px; line-height: 1.5; }
+    .locked h2 { font-size: 18px; color: #f8fafc; margin-bottom: 8px; }
+    .spinner { width: 34px; height: 34px; border: 3px solid rgba(167,139,250,0.25); border-top-color: #a78bfa; border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    video { width: 100%; max-height: 75vh; display: none; background: #000; }
+    .footer { padding: 12px 18px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid #26263a; }
+    .hint { font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body oncontextmenu="return false;">
+  <div class="card">
+    <div class="header">
+      <div class="title">Private Flipbook Video</div>
+      <div class="brand">AnnaiMeena Studios • AES-256 QR Protected</div>
+    </div>
+    <div class="stage" id="stage">
+      <div id="statusBox" class="locked">
+        <div class="spinner" id="spinner"></div>
+        <h2 id="statusTitle">Unlocking Private Video...</h2>
+        <p id="statusMsg" style="font-size:13px;color:#94a3b8;">Decrypting securely on your device...</p>
+      </div>
+      <video id="vid" controls autoplay playsinline controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></video>
+    </div>
+    <div class="footer" id="footer">
+      <span class="hint">Protected QR playback • Tap video for fullscreen or audio</span>
+    </div>
+  </div>
+  <script>
+    (async function() {
+      const statusTitle = document.getElementById('statusTitle');
+      const statusMsg = document.getElementById('statusMsg');
+      const spinner = document.getElementById('spinner');
+      const statusBox = document.getElementById('statusBox');
+      const vid = document.getElementById('vid');
+      const footer = document.getElementById('footer');
+
+      function showLocked(msg) {
+        spinner.style.display = 'none';
+        statusTitle.textContent = '🔒 Private Video Locked';
+        statusMsg.textContent = msg || 'Please scan the original QR Code to unlock and view this video.';
+      }
+
+      const hash = window.location.hash || '';
+      const m = hash.match(/k=([A-Za-z0-9_\-]+)/);
+      if (!m || !m[1]) {
+        showLocked('This video is encrypted. Please scan the original QR Code to view.');
+        return;
+      }
+
+      // Immediately clear secret key from address bar & browser history
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+
+      try {
+        const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+        const bin = atob(b64 + pad);
+        const keyBytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) keyBytes[i] = bin.charCodeAt(i);
+
+        const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['decrypt']);
+        const res = await fetch('./v_ae55efd84013ec35843cdcf49db16006.enc', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Encrypted video file not found yet (GitHub Pages may still be publishing — retry in 30s).');
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.length <= 28) throw new Error('Invalid encrypted video.');
+
+        const iv = buf.slice(0, 12);
+        const ciphertextWithTag = buf.slice(12);
+        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cryptoKey, ciphertextWithTag);
+
+        const blob = new Blob([plainBuf], { type: 'video/mp4' });
+        const blobUrl = URL.createObjectURL(blob);
+        vid.src = blobUrl;
+        statusBox.style.display = 'none';
+        document.getElementById('stage').style.padding = '0';
+        vid.style.display = 'block';
+        footer.style.display = 'flex';
+        vid.play().catch(() => {});
+      } catch (err) {
+        showLocked(err && err.name === 'OperationError' ? 'Invalid QR key. Please scan the original QR Code.' : (err.message || 'Unable to unlock video.'));
+      }
+    })();
+  </script>
+</body>
+</html>
